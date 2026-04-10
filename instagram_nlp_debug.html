@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Instagram NLP Campaign Detector — Debug Mode</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fafafa}
+
+/* Layout */
+.layout{display:flex;gap:0;min-height:100vh}
+.left-col{width:470px;flex-shrink:0;border-right:1px solid #dbdbdb;background:#fafafa;padding:12px 8px;overflow-y:auto;height:100vh;position:sticky;top:0}
+.right-col{flex:1;background:#0d1117;overflow-y:auto;padding:0;min-width:0}
+
+/* Instagram Nav */
+.ig-nav{background:#fff;border-bottom:1px solid #dbdbdb;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;border-radius:3px}
+.ig-logo{font-size:20px;font-family:Georgia,serif;font-style:italic;color:#262626}
+
+/* Post Card */
+.ig-card{background:#fff;border:1px solid #dbdbdb;border-radius:3px}
+.ig-header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px}
+.ig-avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;flex-shrink:0}
+.ig-username{font-size:14px;font-weight:600;color:#262626;margin-left:8px}
+.ig-location{font-size:12px;color:#8e8e8e;margin-left:8px}
+
+/* Post image */
+.ig-image{width:100%;aspect-ratio:1;overflow:hidden}
+.ig-image-inner{width:100%;height:100%;background:#1a1a2e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.rally-flag{width:60px;height:3px;background:#f1c40f;border-radius:2px}
+.rally-text{color:#fff;font-size:26px;font-weight:800;letter-spacing:2px;text-align:center;line-height:1.2}
+.rally-sub{color:#f1c40f;font-size:12px;font-weight:600;letter-spacing:3px}
+.rally-venue{color:#aaa;font-size:12px;margin-top:8px}
+
+/* Actions */
+.ig-actions{display:flex;align-items:center;padding:8px 12px 4px;gap:16px}
+.ig-action-btn{background:none;border:none;cursor:pointer;color:#262626;display:flex;align-items:center}
+.ig-action-btn svg{width:24px;height:24px}
+.ig-action-spacer{flex:1}
+.ig-likes{padding:0 12px 6px;font-size:14px;font-weight:600;color:#262626}
+.ig-caption{padding:0 12px 8px;font-size:14px;color:#262626;line-height:1.5}
+.ig-caption .cap-user{font-weight:700}
+
+/* Detect bar */
+.ig-detect-bar{padding:10px 12px;border-top:1px solid #efefef;border-bottom:1px solid #efefef;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff}
+.detect-btn{background:#E4405F;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;font-family:inherit;transition:background .2s}
+.detect-btn:hover{background:#c0392b}
+.detect-btn:disabled{background:#aaa;cursor:default}
+.detect-info{font-size:12px;color:#8e8e8e;flex:1}
+.detect-badge{background:#ffeaea;color:#c0392b;border:1px solid #ffb3b3;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:600;display:none}
+
+.ig-comment-count{padding:6px 12px;font-size:14px;color:#8e8e8e}
+.ig-comment-count b{color:#262626}
+
+/* Comments */
+.comments-section{padding:0 12px 8px;max-height:280px;overflow-y:auto}
+.comment-row{display:flex;align-items:flex-start;gap:8px;padding:5px 0;border-radius:5px;transition:all .3s}
+.comment-row.flagged{background:#fff0f0;border-left:3px solid #E4405F;padding-left:8px;margin-left:-8px}
+.comment-row.removing{opacity:0;max-height:0;overflow:hidden;padding:0;margin:0}
+.c-avatar{width:26px;height:26px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff}
+.c-user{font-size:13px;font-weight:700;color:#262626}
+.c-text{font-size:13px;color:#262626;line-height:1.4}
+.c-time{font-size:11px;color:#8e8e8e;margin-top:1px}
+.c-flag{font-size:9px;background:#E4405F;color:#fff;border-radius:2px;padding:0 4px;margin-left:4px;display:none}
+.comment-row.flagged .c-flag{display:inline}
+
+.ig-add-comment{display:flex;align-items:center;padding:10px 12px;border-top:1px solid #efefef;gap:10px}
+.ig-add-comment input{flex:1;border:none;outline:none;font-size:14px;color:#262626;background:transparent;font-family:inherit}
+.ig-add-comment input::placeholder{color:#8e8e8e}
+.ig-post-btn{background:none;border:none;color:#0095f6;font-size:14px;font-weight:600;cursor:pointer}
+
+/* Terminal Panel */
+.terminal{font-family:'Courier New',Courier,monospace;font-size:11.5px;line-height:1.7;padding:16px 18px;color:#c9d1d9;min-height:100vh}
+.t-header{color:#58a6ff;font-size:13px;font-weight:700;border-bottom:1px solid #30363d;padding-bottom:8px;margin-bottom:12px;letter-spacing:.5px}
+.t-section{color:#f0883e;font-size:12px;font-weight:700;margin:14px 0 6px;border-bottom:1px solid #21262d;padding-bottom:4px;letter-spacing:.3px}
+.t-row{display:flex;gap:8px;margin-bottom:2px;flex-wrap:wrap}
+.t-label{color:#8b949e;min-width:160px}
+.t-value{color:#79c0ff}
+.t-green{color:#56d364}
+.t-red{color:#f85149}
+.t-yellow{color:#e3b341}
+.t-pink{color:#f778ba}
+.t-white{color:#e6edf3}
+.t-dim{color:#484f58}
+.t-indent{padding-left:16px}
+
+.preproc-block{background:#161b22;border:1px solid #30363d;border-radius:5px;padding:8px 10px;margin-bottom:8px}
+.token-wrap{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}
+.token-pill{background:#21262d;color:#79c0ff;font-size:10px;padding:1px 6px;border-radius:10px;border:1px solid #30363d}
+
+.tfidf-block{background:#161b22;border:1px solid #30363d;border-radius:5px;padding:8px 10px;margin-bottom:8px}
+.tfidf-title{color:#f0883e;font-size:11px;font-weight:700;margin-bottom:6px}
+.vec-bar{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.vec-label{color:#8b949e;font-size:10px;min-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vec-val{color:#56d364;font-size:10px;min-width:50px;text-align:right}
+.vec-track{flex:1;background:#21262d;border-radius:2px;height:6px;overflow:hidden}
+.vec-fill{height:100%;border-radius:2px;background:#238636}
+
+.sim-matrix{margin-bottom:8px}
+.sim-row-grid{display:flex;align-items:center;gap:4px;margin-bottom:3px;font-size:10px}
+.sim-user-label{color:#f778ba;min-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sim-cell{min-width:44px;text-align:right}
+
+.cluster-block{background:#161b22;border:1px solid #30363d;border-radius:5px;padding:8px 10px;margin-bottom:8px}
+.cluster-title{color:#f0883e;font-size:11px;font-weight:700;margin-bottom:5px}
+
+.removed-list{display:flex;flex-direction:column;gap:4px}
+.removed-item{background:#21262d;border-left:3px solid #f85149;border-radius:0 4px 4px 0;padding:5px 10px}
+.ri-meta{display:flex;gap:8px;align-items:center;margin-bottom:2px}
+.ri-user{color:#f85149;font-size:11px;font-weight:700}
+.ri-camp{color:#e3b341;font-size:10px;background:#2d2000;padding:1px 5px;border-radius:3px}
+.ri-time{color:#484f58;font-size:10px}
+.ri-text{color:#8b949e;font-size:11px;line-height:1.4}
+
+.waiting{color:#484f58;font-style:italic;padding:40px 0;text-align:center;font-size:12px}
+.done-bar{background:#0d1117;border:1px solid #238636;border-radius:5px;padding:8px 12px;margin-top:12px;color:#56d364;font-size:12px}
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+<!-- ══════════════ LEFT: Instagram Post ══════════════ -->
+<div class="left-col">
+  <div class="ig-nav">
+    <div class="ig-logo">Instagram</div>
+    <div style="display:flex;gap:14px;align-items:center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#262626" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#262626" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#262626" stroke-width="1.5"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#262626" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    </div>
+  </div>
+
+  <div class="ig-card">
+    <!-- Header -->
+    <div class="ig-header">
+      <div style="display:flex;align-items:center">
+        <div class="ig-avatar">TVK</div>
+        <div>
+          <div class="ig-username">tvk_official</div>
+          <div class="ig-location">Chennai, Tamil Nadu</div>
+        </div>
+      </div>
+      <div style="font-size:20px;color:#262626;cursor:pointer;line-height:1;padding:0 4px">···</div>
+    </div>
+
+    <!-- Image -->
+    <div class="ig-image">
+      <div class="ig-image-inner">
+        <div class="rally-flag"></div>
+        <div class="rally-text">TVK RALLY<br>2025</div>
+        <div class="rally-sub">RISE · UNITE · WIN</div>
+        <div class="rally-flag"></div>
+        <div class="rally-venue">Marina Beach, Chennai · 6:00 PM</div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="ig-actions">
+      <button class="ig-action-btn" title="Like">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      </button>
+      <button class="ig-action-btn" title="Comment">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </button>
+      <button class="ig-action-btn" title="Share">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </button>
+      <div class="ig-action-spacer"></div>
+      <button class="ig-action-btn" title="Save">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="19 21 12 16 5 21 5 3 19 3 19 21"/></svg>
+      </button>
+    </div>
+
+    <div class="ig-likes">14,382 likes</div>
+    <div class="ig-caption">
+      <span class="cap-user">tvk_official</span> Big rally tomorrow at Marina Beach! Your presence makes a difference. See you all there at 6 PM. Together we rise!
+      <br><span style="color:#00376b">#TVKRally #TamilNadu #Chennai #MarinаBeach</span>
+    </div>
+
+    <!-- NLP Scan -->
+    <div class="ig-detect-bar">
+      <button class="detect-btn" onclick="runNLP()" id="detect-btn">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Scan comments for bots
+      </button>
+      <div class="detect-info" id="detect-info">200 comments · click to run NLP analysis</div>
+      <div class="detect-badge" id="detect-badge"></div>
+    </div>
+
+    <div class="ig-comment-count" id="comment-count">View all <b>200</b> comments</div>
+    <div class="comments-section" id="comments-section"></div>
+
+    <div class="ig-add-comment">
+      <div class="c-avatar" style="background:#ddd;color:#888;font-size:16px">&#9786;</div>
+      <input type="text" placeholder="Add a comment..." />
+      <button class="ig-post-btn">Post</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ RIGHT: NLP Debug Terminal ══════════════ -->
+<div class="right-col">
+  <div class="terminal" id="terminal">
+    <div class="t-header">&#9654; NLP Debug Console — Coordinated Campaign Detector v1.0</div>
+    <div class="waiting">Waiting... Click "Scan comments for bots" to start the NLP pipeline and view all preprocessing values, TF-IDF vectors, similarity matrix, and removed comments.</div>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ─── Avatar colors ────────────────────────────────────────────────────────────
+const COLORS = ['#E4405F','#833AB4','#405DE6','#5851DB','#fd1d1d','#f77737',
+                '#fcaf45','#0095f6','#00B2FF','#44BBA4','#e94560','#533483',
+                '#2196F3','#4CAF50','#FF5722','#9C27B0','#00BCD4','#FF9800'];
+function avatarColor(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = s.charCodeAt(i) + ((h << 5) - h);
+  return COLORS[Math.abs(h) % COLORS.length];
+}
+function initials(u) { return u.replace('@','').substring(0,2).toUpperCase(); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ─── Campaign (coordinated) comment data ─────────────────────────────────────
+const campaigns = [
+  {
+    id: 'camp_a', label: 'Campaign A',
+    messages: [
+      "Vote for TVK now! Our future is bright!",
+      "Vote for TVK now! Future is ours!",
+      "Vote for TVK now!! Our future is here!",
+      "Vote for TVK now, our future awaits!",
+      "Vote for TVK now! Bright future ahead!",
+      "Vote for TVK! Our future is now!",
+      "Vote for TVK now - the future is ours!",
+      "Cast your vote for TVK now! Future is bright!",
+      "Vote TVK now! Our bright future is here!",
+      "Vote for TVK right now! Future is ours!",
+    ]
+  },
+  {
+    id: 'camp_b', label: 'Campaign B',
+    messages: [
+      "Join the TVK rally at Marina Beach today!",
+      "Join TVK rally at Marina Beach today!",
+      "Join us at TVK Marina Beach rally today!",
+      "TVK rally at Marina Beach, join today!",
+      "Come join TVK rally Marina Beach today!",
+      "Join the Marina Beach TVK rally now!",
+      "TVK Marina Beach rally join us today!",
+      "Marina Beach TVK rally join today!",
+      "Join TVK at Marina Beach rally today!",
+      "Be part of TVK Marina Beach rally today!",
+    ]
+  },
+  {
+    id: 'camp_c', label: 'Campaign C',
+    messages: [
+      "TVK is the only choice for Tamil Nadu people!",
+      "TVK is the only choice for Tamil Nadu!",
+      "TVK only choice for the people of Tamil Nadu!",
+      "For Tamil Nadu people TVK is the only choice!",
+      "TVK is definitely the only choice Tamil Nadu!",
+      "The only choice for Tamil people is TVK!",
+      "Tamil Nadu people only choice is TVK!",
+      "TVK remains the only choice for Tamil Nadu!",
+      "Only TVK is the right choice for Tamil Nadu!",
+      "TVK is our only choice for Tamil Nadu!",
+    ]
+  }
+];
+
+// ─── Organic (genuine) comments ───────────────────────────────────────────────
+const organicPool = [
+  ["natural_ravi","What a great event this is going to be!"],
+  ["marina_photos","The view from Marina beach is always amazing"],
+  ["chennai_diary","Excited for tomorrow, been waiting so long"],
+  ["sundar_k","Will there be food stalls at the venue?"],
+  ["priya_2025","Bringing my whole family along to this"],
+  ["tech_tamizhan","Live streaming link please someone?"],
+  ["kovai_kumar","All the way from Coimbatore for this event!"],
+  ["abi_selvam","The energy in Chennai right now is incredible"],
+  ["nivi_official","Please share the parking details soon"],
+  ["rajesh_r","Been following TVK for years, finally attending"],
+  ["deepa_m","My first ever political rally so excited"],
+  ["karthi_bro","Hope the weather holds up tomorrow morning"],
+  ["meena_s","Anyone carpooling from Tambaram area?"],
+  ["vel_arasu","TVK social media team is on fire lately"],
+  ["shan_official","Shared this post to all my contacts"],
+  ["anbu_raj","The poster design looks really professional"],
+  ["photo_guy_tn","Will bring my DSLR to capture the moment"],
+  ["suba_krishna","Telling all my neighbours to come along"],
+  ["ram_thevar","Long live the movement and its ideals!"],
+  ["arun_official","When does online registration close?"],
+  ["student_leader22","Our college batch is coming in full strength"],
+  ["neelan_raj","History is being made in Chennai today"],
+  ["kavya_writes","Just shared this post to my story"],
+  ["local_report_tn","Covering this event for our YouTube channel"],
+  ["mani_vel","Transportation options from central station please"],
+  ["oviya_fan","The campaign energy is absolutely incredible now"],
+  ["agri_voice","Farmers are strongly backing this rally"],
+  ["city_walker","Marina Beach rally season is finally here"],
+  ["senthil_offl","Got my flag ready for tomorrow morning"],
+  ["aruvi_s","Which entrance gate should we enter from?"],
+  ["prakash_dm","Requesting live updates on social media too"],
+  ["youth_wing_22","Mobilizing 500 volunteers from our wing"],
+  ["fisherman_pv","Our fishing community fully stands with TVK"],
+  ["auto_drivers_tn","Auto drivers union fully supports this rally"],
+  ["womens_wing_tn","Womens wing will be present in large numbers"],
+  ["college_sec_m","Academic community is endorsing this event fully"],
+  ["rj_official_fm","Radio coverage confirmed starting from morning"],
+  ["digital_creator_s","Making a documentary reel about this rally"],
+  ["night_owl_tn","Watching the livestream from my night shift"],
+  ["pvt_teacher_a","Education reform rally should be organized next"],
+  ["infra_watch_ch","Road closures expected around Marina tomorrow"],
+  ["local_vendor_m","Setting up snack stalls near the entry gate"],
+  ["tn_journalist_k","Is the press area location confirmed yet?"],
+  ["ex_voter_ravi","Changed my views after seeing this movement grow"],
+  ["village_head_k","Our entire panchayat members are attending"],
+  ["climate_tn_act","Hope eco-friendly rally practices are followed"],
+  ["senior_citizen_r","74 years old and still coming to the rally!"],
+  ["school_student_p","Growing up watching such history unfold live"],
+  ["new_voter_2025","Just registered to vote in the next election"],
+  ["anna_legacy_fan","Reminds me of the old rally days in Chennai"],
+  ["artist_tn_mural","Creating a mural inspired by this movement"],
+  ["software_eng_s","Even the IT crowd is showing up this time"],
+  ["bus_driver_rk","TNSTC bus drivers are supporting TVK fully"],
+  ["lawyer_ar_ch","Legal community strongly stands with this cause"],
+  ["doctor_ps_mgm","Medical camps have been arranged at the venue"],
+  ["farmer_union_cb","We are walking 20km just to attend this rally"],
+  ["fisherwomen_k","Strong support from all coastal communities here"],
+  ["weaver_tn_hand","Handloom weavers demand fair prices from govt"],
+  ["retired_ias_m","Proud to witness this movement grow so fast"],
+  ["music_composer_a","Writing a song inspired by this great movement"],
+  ["food_blogger_tn","The vadai and tea near Marina is always best"],
+  ["theatre_actor_r","Will perform a street play at venue entrance"],
+  ["startup_ceo_ch","Entrepreneurs want better policies, TVK can deliver"],
+  ["auto_s_pdy","Already booked 10 autos for our group trip"],
+  ["garden_uncle_m","Donated to the rally fund just yesterday online"],
+  ["retired_teacher","Proud to see the youth taking charge of things"],
+  ["parent_of_three","Bringing my three children to witness this history"],
+  ["grandma_online","My granddaughter showed me this, truly wonderful!"],
+  ["chef_raj_hotel","Cooking special meals for all rally volunteers"],
+  ["nurse_kavitha_m","Healthcare workers strongly support this great cause"],
+  ["photographer_ms","Will document every single moment of the rally"],
+];
+
+// ─── Build 200 comments ───────────────────────────────────────────────────────
+function buildComments() {
+  let list = [];
+  let id = 0;
+
+  // Add coordinated (bot) comments — 30 total
+  campaigns.forEach(camp => {
+    camp.messages.forEach((msg, mi) => {
+      const user = '@' + camp.id + '_user' + String(mi + 1).padStart(2, '0');
+      const baseMin = camp.id === 'camp_a' ? 600 : camp.id === 'camp_b' ? 612 : 623;
+      const mins = baseMin + mi;
+      const h = Math.floor(mins / 60), m = mins % 60;
+      const time = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+      list.push({ id: id++, user, text: msg, time, coord: true, camp: camp.id, campLabel: camp.label });
+    });
+  });
+
+  // Fill with organic comments to reach 200
+  let oi = 0;
+  while (list.length < 200) {
+    const [uname, text] = organicPool[oi % organicPool.length];
+    const suffix = oi >= organicPool.length ? '_' + Math.floor(oi / organicPool.length) : '';
+    const user = '@' + uname + suffix;
+    const mins = 480 + Math.floor(Math.random() * 200);
+    const h = Math.floor(mins / 60) % 24, m = mins % 60;
+    const time = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+    list.push({ id: id++, user, text, time, coord: false, camp: null, campLabel: null });
+    oi++;
+  }
+
+  // Shuffle
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
+// ─── NLP: Text Preprocessing ─────────────────────────────────────────────────
+function cleanText(t) {
+  return t.toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function tokenize(t) {
+  return cleanText(t).split(' ').filter(w => w.length > 1);
+}
+
+// ─── NLP: TF-IDF Vectorization ────────────────────────────────────────────────
+function buildTFIDF(texts) {
+  // Step 1: Build vocabulary
+  const vocab = {};
+  let vi = 0;
+  texts.forEach(t => tokenize(t).forEach(w => { if (!(w in vocab)) vocab[w] = vi++; }));
+  const V = vi;
+  const N = texts.length;
+
+  // Step 2: Document frequency
+  const df = {};
+  texts.forEach(t => {
+    new Set(tokenize(t)).forEach(w => {
+      if (w in vocab) df[w] = (df[w] || 0) + 1;
+    });
+  });
+
+  // Step 3: TF-IDF vectors (L2 normalized)
+  const vecs = texts.map(t => {
+    const tf = {};
+    const toks = tokenize(t);
+    toks.forEach(w => { tf[w] = (tf[w] || 0) + 1; });
+    const vec = new Array(V).fill(0);
+    Object.keys(tf).forEach(w => {
+      if (w in vocab) {
+        const tfScore = tf[w] / toks.length;
+        const idf = Math.log((N + 1) / ((df[w] || 0) + 1)) + 1;
+        vec[vocab[w]] = tfScore * idf;
+      }
+    });
+    const norm = Math.sqrt(vec.reduce((s, v) => s + v * v, 0));
+    return norm > 0 ? vec.map(v => v / norm) : vec;
+  });
+
+  return { vecs, vocab, df, V, N };
+}
+
+// ─── NLP: Cosine Similarity ───────────────────────────────────────────────────
+function cosineSimilarity(a, b) {
+  let dot = 0;
+  for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
+  return dot;
+}
+
+function timeToMinutes(t) {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+}
+
+// ─── NLP: Detect Coordinated Clusters ────────────────────────────────────────
+function detectCoordinated(comments) {
+  const SIM_THRESHOLD = 0.72;
+  const TIME_WINDOW_MIN = 10;
+  const MIN_GROUP_SIZE = 3;
+
+  const texts = comments.map(c => c.text);
+  const { vecs, vocab, df, V, N } = buildTFIDF(texts);
+
+  const visited = new Set();
+  const flagged = new Set();
+  const clusters = [];
+
+  for (let i = 0; i < comments.length; i++) {
+    if (visited.has(i)) continue;
+    const group = [i];
+
+    for (let j = i + 1; j < comments.length; j++) {
+      if (visited.has(j)) continue;
+      const sim = cosineSimilarity(vecs[i], vecs[j]);
+      const dt = Math.abs(timeToMinutes(comments[i].time) - timeToMinutes(comments[j].time));
+      if (sim >= SIM_THRESHOLD && dt <= TIME_WINDOW_MIN && comments[i].user !== comments[j].user) {
+        group.push(j);
+      }
+    }
+
+    if (group.length >= MIN_GROUP_SIZE) {
+      let simSum = 0, simCount = 0;
+      for (let a = 0; a < group.length; a++) {
+        for (let b = a + 1; b < group.length; b++) {
+          simSum += cosineSimilarity(vecs[group[a]], vecs[group[b]]);
+          simCount++;
+        }
+      }
+      const avgSim = simCount > 0 ? simSum / simCount : 0;
+      clusters.push({
+        indices: group,
+        avgSim,
+        members: group.map(idx => comments[idx]),
+        simPairs: []
+      });
+      group.forEach(idx => { visited.add(idx); flagged.add(idx); });
+    }
+  }
+
+  return { flagged, clusters, vecs, vocab, df, V, N };
+}
+
+// ─── Render Instagram comments ────────────────────────────────────────────────
+function renderComments(comments, flaggedSet) {
+  const section = document.getElementById('comments-section');
+  section.innerHTML = '';
+  comments.forEach((c, i) => {
+    const isFlagged = flaggedSet && flaggedSet.has(i);
+    const row = document.createElement('div');
+    row.className = 'comment-row' + (isFlagged ? ' flagged' : '');
+    row.id = 'cr-' + c.id;
+    const color = avatarColor(c.user);
+    row.innerHTML = `
+      <div class="c-avatar" style="background:${color}">${initials(c.user)}</div>
+      <div>
+        <span class="c-user">${c.user}</span><span class="c-flag">BOT</span>
+        <div class="c-text">${c.text}</div>
+        <div class="c-time">${c.time}</div>
+      </div>`;
+    section.appendChild(row);
+  });
+}
+
+// ─── Build Terminal HTML Output ───────────────────────────────────────────────
+function buildTerminal(comments, result) {
+  const { flagged, clusters, vecs, vocab, df, V, N } = result;
+  const vocabKeys = Object.keys(vocab);
+  let html = '';
+
+  html += `<div class="t-header">&#9654; NLP Debug Console — Coordinated Campaign Detector v1.0</div>`;
+  html += `<div class="t-row"><span class="t-dim">════════════════════════════════════════════════════════</span></div>`;
+
+  // ── STEP 1: Dataset ──
+  html += `<div class="t-section">STEP 1 — Dataset Overview</div>`;
+  html += `<div class="t-row"><span class="t-label">Total comments        :</span><span class="t-value">${N}</span></div>`;
+  html += `<div class="t-row"><span class="t-label">Vocabulary size       :</span><span class="t-value">${V} unique tokens</span></div>`;
+  html += `<div class="t-row"><span class="t-label">Coordinated (bot) #   :</span><span class="t-red">30  (3 campaigns × 10 users each)</span></div>`;
+  html += `<div class="t-row"><span class="t-label">Organic (genuine) #   :</span><span class="t-green">170</span></div>`;
+  html += `<div class="t-row"><span class="t-label">Campaigns planted     :</span><span class="t-yellow">Camp A (vote TVK) · Camp B (Marina rally) · Camp C (only choice)</span></div>`;
+
+  // ── STEP 2: Preprocessing ──
+  html += `<div class="t-section">STEP 2 — Text Preprocessing Pipeline (showing first 8 comments)</div>`;
+  html += `<div class="t-row"><span class="t-dim">Pipeline: lowercase → strip punctuation → collapse whitespace → tokenize → filter short words</span></div><br>`;
+
+  comments.slice(0, 8).forEach((c, i) => {
+    const raw = c.text;
+    const lower = raw.toLowerCase();
+    const stripped = lower.replace(/[^a-z0-9\s]/g, ' ');
+    const collapsed = stripped.replace(/\s+/g, ' ').trim();
+    const tokens = tokenize(raw);
+    const label = c.coord ? `<span class="t-red">[BOT · ${c.campLabel}]</span>` : `<span class="t-green">[ORGANIC]</span>`;
+
+    html += `<div class="preproc-block">`;
+    html += `<div class="t-row"><span class="t-label">Comment #${i+1}</span>${label}</div>`;
+    html += `<div class="t-row"><span class="t-label">User        :</span><span class="t-pink">${esc(c.user)}</span><span class="t-dim">&nbsp;[${c.time}]</span></div>`;
+    html += `<div class="t-row"><span class="t-label">Raw text    :</span><span class="t-white">"${esc(raw)}"</span></div>`;
+    html += `<div class="t-row"><span class="t-label">Lowercased  :</span><span class="t-yellow">"${esc(lower)}"</span></div>`;
+    html += `<div class="t-row"><span class="t-label">Stripped    :</span><span class="t-yellow">"${esc(stripped.substring(0, 80))}"</span></div>`;
+    html += `<div class="t-row"><span class="t-label">Collapsed   :</span><span class="t-yellow">"${esc(collapsed)}"</span></div>`;
+    html += `<div class="t-row"><span class="t-label">Tokens (${tokens.length}) :</span></div>`;
+    html += `<div class="token-wrap">`;
+    tokens.forEach(tok => { html += `<span class="token-pill">${esc(tok)}</span>`; });
+    html += `</div></div>`;
+  });
+
+  // ── STEP 3: TF-IDF ──
+  html += `<div class="t-section">STEP 3 — TF-IDF Vectorization (showing top features for first 4 comments)</div>`;
+  html += `<div class="t-row"><span class="t-dim">TF(w,d) = count(w,d) / total_words(d)</span></div>`;
+  html += `<div class="t-row"><span class="t-dim">IDF(w)  = log((N+1)/(df(w)+1)) + 1   [smoothed]</span></div>`;
+  html += `<div class="t-row"><span class="t-dim">TFIDF   = TF × IDF  then L2-normalized so ||vec||=1</span></div><br>`;
+
+  comments.slice(0, 4).forEach((c, ci) => {
+    const vec = vecs[ci];
+    const tokens = tokenize(c.text);
+    // Get top scoring words for this doc
+    const scored = vocabKeys
+      .map(w => ({ w, score: vec[vocab[w]] || 0, tf: tokens.filter(t => t === w).length / tokens.length, idf: Math.log((N + 1) / ((df[w] || 0) + 1)) + 1 }))
+      .filter(x => x.score > 0.001)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 10);
+    const maxScore = scored.length > 0 ? scored[0].score : 1;
+
+    html += `<div class="tfidf-block">`;
+    html += `<div class="tfidf-title">#${ci+1} ${esc(c.user)} — "${esc(c.text.substring(0, 50))}${c.text.length > 50 ? '...' : ''}"</div>`;
+    html += `<div class="t-row" style="margin-bottom:6px"><span class="t-dim">Token count: ${tokens.length} · Non-zero dims: ${scored.length}</span></div>`;
+
+    // Header row
+    html += `<div class="t-row" style="margin-bottom:4px">`;
+    html += `<span class="t-dim" style="min-width:90px">Word</span>`;
+    html += `<span class="t-dim" style="min-width:46px">TF</span>`;
+    html += `<span class="t-dim" style="min-width:46px">IDF</span>`;
+    html += `<span class="t-dim" style="flex:1">TF-IDF (bar)</span>`;
+    html += `<span class="t-dim" style="min-width:54px">Score</span>`;
+    html += `</div>`;
+
+    scored.forEach(({ w, score, tf, idf }) => {
+      const pct = Math.round(score / maxScore * 100);
+      html += `<div class="vec-bar">`;
+      html += `<span class="vec-label">${esc(w)}</span>`;
+      html += `<span style="color:#79c0ff;font-size:10px;min-width:46px">${tf.toFixed(3)}</span>`;
+      html += `<span style="color:#e3b341;font-size:10px;min-width:46px">${idf.toFixed(3)}</span>`;
+      html += `<div class="vec-track"><div class="vec-fill" style="width:${pct}%"></div></div>`;
+      html += `<span class="vec-val">${score.toFixed(4)}</span>`;
+      html += `</div>`;
+    });
+    html += `</div>`;
+  });
+
+  // ── STEP 4: Document Frequency ──
+  html += `<div class="t-section">STEP 4 — Document Frequency Table (top 20 tokens by df)</div>`;
+  html += `<div class="t-row"><span class="t-dim">df(w) = number of documents containing word w. High df → common word → lower IDF weight.</span></div><br>`;
+  const sortedDf = Object.entries(df).sort((a, b) => b[1] - a[1]).slice(0, 20);
+  sortedDf.forEach(([w, d]) => {
+    const idf = (Math.log((N + 1) / (d + 1)) + 1).toFixed(4);
+    const pct = Math.round(d / N * 100);
+    html += `<div class="vec-bar">`;
+    html += `<span class="vec-label">${esc(w)}</span>`;
+    html += `<div class="vec-track"><div class="vec-fill" style="width:${pct}%;background:#1f6feb"></div></div>`;
+    html += `<span style="color:#79c0ff;font-size:10px;min-width:36px;text-align:right">${d} docs</span>`;
+    html += `<span style="color:#e3b341;font-size:10px;min-width:54px;text-align:right">IDF=${idf}</span>`;
+    html += `</div>`;
+  });
+
+  // ── STEP 5: Cosine Similarity Matrix ──
+  html += `<div class="t-section">STEP 5 — Cosine Similarity Matrix (Campaign A: all 10 users)</div>`;
+  html += `<div class="t-row"><span class="t-dim">cosine(a,b) = dot(a,b) / (||a|| × ||b||) — since vectors are L2-normalized, = dot(a,b)</span></div>`;
+  html += `<div class="t-row"><span class="t-dim">Green = above threshold (≥72%) · Yellow = partial · Gray = below</span></div><br>`;
+
+  const campAIdx = [];
+  comments.forEach((c, i) => { if (c.camp === 'camp_a') campAIdx.push(i); });
+
+  if (campAIdx.length > 0) {
+    html += `<div class="sim-matrix">`;
+    html += `<div class="sim-row-grid"><span class="sim-user-label"></span>`;
+    campAIdx.slice(0, 8).forEach(i => {
+      html += `<span class="sim-cell t-dim">${comments[i].user.substring(1, 10)}</span>`;
+    });
+    html += `</div>`;
+
+    campAIdx.slice(0, 8).forEach(i => {
+      html += `<div class="sim-row-grid">`;
+      html += `<span class="sim-user-label t-pink">${comments[i].user}</span>`;
+      campAIdx.slice(0, 8).forEach(j => {
+        const sim = cosineSimilarity(vecs[i], vecs[j]);
+        const pct = Math.round(sim * 100);
+        const col = sim >= 0.72 ? '#56d364' : sim > 0.4 ? '#e3b341' : '#484f58';
+        html += `<span class="sim-cell" style="color:${col}">${pct}%</span>`;
+      });
+      html += `</div>`;
+    });
+    html += `</div>`;
+
+    // Time check
+    const times = campAIdx.map(i => timeToMinutes(comments[i].time));
+    const span = Math.max(...times) - Math.min(...times);
+    html += `<div class="t-row"><span class="t-label">Time span (Camp A):</span><span class="t-value">${span} minutes (threshold: ≤10 min)</span></div>`;
+    html += `<div class="t-row"><span class="t-label">Time window PASS:</span><span class="t-green">YES — all within ${span} min window</span></div>`;
+  }
+
+  // Camp B & C summary
+  ['camp_b','camp_c'].forEach(campId => {
+    const idx = [];
+    comments.forEach((c, i) => { if (c.camp === campId) idx.push(i); });
+    if (idx.length > 1) {
+      const sims = [];
+      for (let a = 0; a < Math.min(idx.length, 4); a++)
+        for (let b = a + 1; b < Math.min(idx.length, 4); b++)
+          sims.push(cosineSimilarity(vecs[idx[a]], vecs[idx[b]]));
+      const avgS = sims.reduce((s, v) => s + v, 0) / sims.length;
+      const times = idx.map(i => timeToMinutes(comments[i].time));
+      const span = Math.max(...times) - Math.min(...times);
+      const label = campId === 'camp_b' ? 'Campaign B' : 'Campaign C';
+      html += `<div class="t-row" style="margin-top:4px"><span class="t-label">${label} avg sim:</span><span class="t-green">${(avgS*100).toFixed(1)}%</span><span class="t-dim">&nbsp;&nbsp;time span: ${span} min</span></div>`;
+    }
+  });
+
+  // ── STEP 6: Cluster Detection ──
+  html += `<div class="t-section">STEP 6 — Cluster Detection & Flagging</div>`;
+  html += `<div class="t-row"><span class="t-label">Algorithm     :</span><span class="t-value">Greedy similarity grouping</span></div>`;
+  html += `<div class="t-row"><span class="t-label">Sim threshold :</span><span class="t-yellow">≥ 0.72 (72%)</span></div>`;
+  html += `<div class="t-row"><span class="t-label">Time window   :</span><span class="t-yellow">≤ 10 minutes between posts</span></div>`;
+  html += `<div class="t-row"><span class="t-label">Min group size:</span><span class="t-yellow">≥ 3 unique users</span></div>`;
+  html += `<div class="t-row"><span class="t-label">User filter   :</span><span class="t-yellow">Each user counted only once per cluster</span></div><br>`;
+
+  html += `<div class="t-row"><span class="t-label">Clusters found:</span><span class="t-red">${clusters.length}</span></div>`;
+  html += `<div class="t-row"><span class="t-label">Total flagged :</span><span class="t-red">${flagged.size} comments</span></div>`;
+  html += `<div class="t-row"><span class="t-label">Genuine kept  :</span><span class="t-green">${N - flagged.size} comments</span></div><br>`;
+
+  clusters.forEach((cl, ci) => {
+    html += `<div class="cluster-block">`;
+    html += `<div class="cluster-title">Cluster ${ci + 1} — ${cl.members.length} users · avg cosine similarity = ${(cl.avgSim * 100).toFixed(2)}%</div>`;
+    cl.members.forEach(c => {
+      html += `<div class="t-row t-indent">`;
+      html += `<span class="t-pink" style="min-width:120px">${esc(c.user)}</span>`;
+      html += `<span class="t-dim">[${c.time}]&nbsp;</span>`;
+      html += `<span style="color:#8b949e">"${esc(c.text.substring(0, 55))}${c.text.length > 55 ? '...' : ''}"</span>`;
+      html += `</div>`;
+    });
+    html += `</div>`;
+  });
+
+  // ── STEP 7: All Removed Comments ──
+  html += `<div class="t-section">STEP 7 — All ${flagged.size} Removed Bot Comments</div>`;
+  html += `<div class="removed-list">`;
+  comments.forEach((c, i) => {
+    if (!flagged.has(i)) return;
+    html += `<div class="removed-item">`;
+    html += `<div class="ri-meta">`;
+    html += `<span class="ri-user">${esc(c.user)}</span>`;
+    html += `<span class="ri-camp">${c.campLabel || 'unknown'}</span>`;
+    html += `<span class="ri-time">${c.time}</span>`;
+    html += `</div>`;
+    html += `<div class="ri-text">"${esc(c.text)}"</div>`;
+    html += `</div>`;
+  });
+  html += `</div>`;
+
+  // ── Final Summary ──
+  html += `<div class="t-section">SUMMARY</div>`;
+  html += `<div class="done-bar">`;
+  html += `✓ NLP SCAN COMPLETE<br>`;
+  html += `Total comments scanned : ${N}<br>`;
+  html += `Vocabulary built        : ${V} unique tokens<br>`;
+  html += `Clusters detected       : ${clusters.length}<br>`;
+  html += `Bot comments removed    : ${flagged.size}<br>`;
+  html += `Genuine comments kept   : ${N - flagged.size}<br>`;
+  html += `Algorithm               : TF-IDF (smoothed IDF) + L2-normalized cosine similarity + time-window filter + greedy clustering`;
+  html += `</div>`;
+  html += `<div style="height:30px"></div>`;
+
+  return html;
+}
+
+// ─── Main State & Flow ────────────────────────────────────────────────────────
+let allComments = [];
+let nlpDone = false;
+
+function runNLP() {
+  if (nlpDone) return;
+  nlpDone = true;
+
+  const btn = document.getElementById('detect-btn');
+  btn.disabled = true;
+  btn.textContent = 'Scanning...';
+
+  const term = document.getElementById('terminal');
+  term.innerHTML = '<div class="t-header">&#9654; NLP Debug Console</div><div class="waiting">Running TF-IDF pipeline on 200 comments...</div>';
+
+  setTimeout(() => {
+    // Run the full NLP
+    const result = detectCoordinated(allComments);
+    const { flagged } = result;
+
+    // Re-render comments with flags highlighted
+    renderComments(allComments, flagged);
+
+    // Build and inject terminal output
+    term.innerHTML = buildTerminal(allComments, result);
+
+    // Animate removal of bot comments
+    setTimeout(() => {
+      const flaggedRows = document.querySelectorAll('.comment-row.flagged');
+      flaggedRows.forEach((row, i) => {
+        setTimeout(() => row.classList.add('removing'), i * 40);
+      });
+
+      const delay = flagged.size * 40 + 500;
+      setTimeout(() => {
+        document.querySelectorAll('.comment-row.removing').forEach(r => r.remove());
+        const remaining = allComments.length - flagged.size;
+        document.getElementById('comment-count').innerHTML = `View all <b>${remaining}</b> comments`;
+        document.getElementById('detect-info').textContent = `${remaining} genuine · ${flagged.size} bots removed`;
+        const badge = document.getElementById('detect-badge');
+        badge.textContent = flagged.size + ' bots removed';
+        badge.style.display = 'block';
+        btn.textContent = '✓ Scan complete';
+        btn.style.background = '#27ae60';
+      }, delay);
+    }, 500);
+  }, 900);
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+allComments = buildComments();
+renderComments(allComments, null);
+</script>
+</body>
+</html>
