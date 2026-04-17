@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>YouTube NLP Bot Detector</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Roboto",Arial,sans-serif;background:#0f0f0f;color:#fff;min-height:100vh}
+
+.yt-nav{background:#0f0f0f;border-bottom:1px solid #272727;padding:0 16px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.yt-logo{display:flex;align-items:center;gap:4px;cursor:pointer}
+.yt-logo-text{font-size:20px;font-family:Georgia,serif;font-style:italic;color:#fff;letter-spacing:-0.5px}
+.yt-logo-sub{font-size:10px;color:#aaa;margin-left:2px;margin-bottom:6px}
+.yt-search-wrap{flex:1;max-width:540px;margin:0 24px;display:flex}
+.yt-search-wrap input{flex:1;background:#121212;border:1px solid #303030;border-radius:20px 0 0 20px;padding:8px 16px;color:#fff;font-size:14px;outline:none;font-family:inherit}
+.yt-search-wrap input:focus{border-color:#1c62b9}
+.yt-search-wrap button{background:#272727;border:1px solid #303030;border-left:none;border-radius:0 20px 20px 0;padding:8px 16px;color:#fff;cursor:pointer}
+.yt-nav-right{display:flex;gap:14px;align-items:center}
+.nav-icon{width:24px;height:24px;cursor:pointer;color:#fff;fill:currentColor}
+.nav-avatar{width:32px;height:32px;border-radius:50%;background:#ff0000;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;cursor:pointer}
+
+.yt-layout{display:flex;gap:24px;padding:24px 24px 40px;max-width:1280px;margin:0 auto}
+.yt-main{flex:1;min-width:0}
+.yt-sidebar{width:402px;flex-shrink:0}
+@media(max-width:1000px){.yt-sidebar{display:none}}
+
+/* Setup card */
+.setup-card{background:#1a1a1a;border-radius:12px;padding:28px;margin-bottom:20px;border:1px solid #272727}
+.setup-title{font-size:18px;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.setup-sub{font-size:13px;color:#aaa;margin-bottom:20px;line-height:1.6}
+.form-row{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.form-input{flex:1;min-width:180px;background:#121212;border:1px solid #303030;border-radius:8px;padding:10px 14px;color:#fff;font-size:14px;font-family:inherit;outline:none;transition:border-color .2s}
+.form-input:focus{border-color:#ff0000}
+.form-input::placeholder{color:#555}
+.btn-red{background:#ff0000;color:#fff;border:none;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:background .2s;white-space:nowrap}
+.btn-red:hover{background:#cc0000}
+.btn-red:disabled{background:#444;cursor:default}
+.btn-gray{background:#272727;color:#fff;border:none;border-radius:8px;padding:10px 16px;font-size:14px;cursor:pointer;font-family:inherit;transition:background .2s;white-space:nowrap}
+.btn-gray:hover{background:#3a3a3a}
+.api-hint{background:#111;border-radius:8px;padding:12px 14px;font-size:12px;color:#888;line-height:1.8;margin-top:8px}
+.api-hint a{color:#3ea6ff;text-decoration:none}
+.api-hint a:hover{text-decoration:underline}
+.api-hint b{color:#aaa}
+
+/* Error */
+.error-box{background:#1a0000;border:1px solid #660000;border-radius:8px;padding:12px 14px;color:#ff6b6b;font-size:13px;margin-top:10px;display:none;line-height:1.5}
+
+/* Progress */
+.progress-wrap{display:none;margin-bottom:16px;background:#1a1a1a;border-radius:8px;padding:14px 16px;border:1px solid #272727}
+.progress-label{font-size:13px;color:#aaa;margin-bottom:8px}
+.progress-bg{background:#272727;border-radius:4px;height:4px;overflow:hidden}
+.progress-fill{height:100%;background:#ff0000;border-radius:4px;width:0%;transition:width .4s ease}
+
+/* Video area */
+.video-area{display:none;margin-bottom:16px}
+.video-thumb-wrap{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;position:relative;cursor:pointer}
+.video-thumb-wrap img{width:100%;height:100%;object-fit:cover}
+.video-overlay{position:absolute;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
+.video-overlay:hover{background:rgba(0,0,0,.2)}
+.play-circle{width:68px;height:48px;background:#ff0000;border-radius:10px;display:flex;align-items:center;justify-content:center}
+
+.video-info{margin-top:12px}
+.video-title-el{font-size:20px;font-weight:600;line-height:1.3;margin-bottom:8px}
+.video-meta-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.video-views-el{font-size:14px;color:#aaa}
+.action-pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{background:#272727;border:none;border-radius:20px;padding:8px 14px;color:#fff;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:6px;font-family:inherit;transition:background .2s}
+.pill:hover{background:#3a3a3a}
+.pill svg{width:18px;height:18px}
+
+.channel-strip{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid #272727;border-bottom:1px solid #272727;margin-top:12px;flex-wrap:wrap;gap:10px}
+.ch-left{display:flex;align-items:center;gap:12px}
+.ch-avatar{width:40px;height:40px;border-radius:50%;background:#ff0000;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;flex-shrink:0}
+.ch-name{font-size:15px;font-weight:600}
+.ch-subs{font-size:13px;color:#aaa}
+.sub-btn{background:#fff;color:#0f0f0f;border:none;border-radius:20px;padding:8px 16px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+.sub-btn:hover{background:#ddd}
+
+/* Scan bar */
+.scan-bar{display:none;background:#1a1a1a;border-radius:10px;padding:14px 16px;margin:16px 0;display:none;align-items:center;gap:12px;border:1px solid #272727;flex-wrap:wrap}
+.scan-btn{background:#ff0000;color:#fff;border:none;border-radius:8px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;font-family:inherit;transition:background .2s;flex-shrink:0}
+.scan-btn:hover{background:#cc0000}
+.scan-btn:disabled{background:#444;cursor:default}
+.scan-info{font-size:13px;color:#aaa;flex:1;min-width:120px}
+.scan-badge{background:#3a0000;color:#ff6b6b;border:1px solid #660000;border-radius:4px;padding:4px 10px;font-size:12px;font-weight:600;display:none}
+
+.result-box{display:none;background:#0d2b0d;border:1px solid #2d5a2d;border-radius:8px;padding:12px 14px;font-size:13px;color:#81c784;line-height:1.5;margin-top:8px}
+.result-box b{color:#a5d6a7}
+
+/* Debug */
+.debug-toggle{display:none;background:#1a1a1a;border:1px solid #272727;border-radius:8px;padding:10px 14px;margin:10px 0;cursor:pointer;font-size:13px;color:#aaa;align-items:center;justify-content:space-between;user-select:none}
+.debug-toggle:hover{background:#222}
+.debug-body{display:none;background:#0d1117;border:1px solid #30363d;border-radius:8px;padding:14px;font-family:'Courier New',monospace;font-size:11px;line-height:1.7;color:#c9d1d9;margin-bottom:16px;max-height:420px;overflow-y:auto}
+.debug-body.open{display:block}
+.ds{color:#f0883e;font-weight:700;margin:10px 0 4px;border-bottom:1px solid #21262d;padding-bottom:3px}
+.dg{color:#56d364}.dr{color:#f85149}.db{color:#79c0ff}.dy{color:#e3b341}.dp{color:#f778ba}.dd{color:#484f58}
+.drow{display:flex;gap:8px;margin-bottom:2px}
+.dlabel{color:#8b949e;min-width:160px}
+.dblock{background:#161b22;border:1px solid #30363d;border-radius:4px;padding:6px 8px;margin-bottom:5px}
+
+/* Comments */
+.comments-area{display:none}
+.comments-hdr{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+.comments-count-el{font-size:16px;font-weight:600}
+.sort-pill{background:none;border:none;color:#fff;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:4px;font-family:inherit}
+
+.add-row{display:flex;gap:12px;margin-bottom:24px;align-items:flex-start}
+.add-ava{width:40px;height:40px;border-radius:50%;background:#ff0000;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.add-input{flex:1;background:transparent;border:none;border-bottom:1px solid #444;color:#fff;font-size:14px;padding:8px 0;outline:none;font-family:inherit}
+.add-input:focus{border-bottom-color:#fff}
+.add-input::placeholder{color:#555}
+
+.comment-item{display:flex;gap:12px;margin-bottom:20px;padding:4px;border-radius:8px;transition:background .25s,opacity .35s,max-height .35s,padding .3s,margin .3s}
+.comment-item.flagged{background:#1a0000;border-left:3px solid #ff0000;padding:8px 12px 8px 10px}
+.comment-item.removing{opacity:0;max-height:0;overflow:hidden;margin:0;padding:0}
+.c-ava{width:40px;height:40px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.c-body{flex:1;min-width:0}
+.c-name{font-size:13px;font-weight:600;color:#fff}
+.c-ts{font-size:12px;color:#aaa;margin-left:6px}
+.c-bot{background:#ff0000;color:#fff;font-size:9px;border-radius:3px;padding:1px 5px;margin-left:6px;vertical-align:middle;display:none}
+.comment-item.flagged .c-bot{display:inline}
+.c-text{font-size:14px;color:#f1f1f1;line-height:1.5;margin-top:4px;word-break:break-word}
+.c-acts{display:flex;gap:2px;margin-top:6px}
+.c-act{background:none;border:none;color:#aaa;font-size:12px;cursor:pointer;padding:4px 8px;border-radius:16px;display:flex;align-items:center;gap:4px;font-family:inherit}
+.c-act:hover{background:#272727;color:#fff}
+.c-act svg{width:16px;height:16px;fill:currentColor}
+
+/* Sidebar */
+.sidebar-item{display:flex;gap:8px;margin-bottom:12px;cursor:pointer}
+.sidebar-item:hover .sb-title{color:#3ea6ff}
+.sb-thumb{width:168px;min-width:168px;height:94px;background:#1a1a1a;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.sb-info{flex:1}
+.sb-title{font-size:14px;font-weight:500;line-height:1.3;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sb-ch{font-size:13px;color:#aaa;margin-top:4px}
+.sb-views{font-size:13px;color:#aaa}
+</style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav class="yt-nav">
+  <div class="yt-logo">
+    <svg width="90" height="20" viewBox="0 0 90 20">
+      <path d="M27.9 3.7a3.5 3.5 0 00-2.4-2.5C23.5.6 14.5.6 14.5.6S5.5.6 3.5 1.2A3.5 3.5 0 001.1 3.7 37 37 0 00.5 10a37 37 0 00.6 6.3 3.5 3.5 0 002.4 2.5c2 .6 11 .6 11 .6s9 0 11-.6a3.5 3.5 0 002.4-2.5A37 37 0 0028.5 10a37 37 0 00-.6-6.3z" fill="red"/>
+      <path d="M11.7 13.4V6.6l7.3 3.4-7.3 3.4z" fill="#fff"/>
+      <text x="32" y="15" font-family="Arial" font-size="13" fill="white" font-weight="500">NLP Detector</text>
+    </svg>
+  </div>
+  <div class="yt-search-wrap">
+    <input type="text" placeholder="Search YouTube"/>
+    <button><svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
+  </div>
+  <div class="yt-nav-right">
+    <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+    <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+    <div class="nav-avatar">U</div>
+  </div>
+</nav>
+
+<div class="yt-layout">
+<div class="yt-main">
+
+  <!-- Setup -->
+  <div class="setup-card" id="setup-card">
+    <div class="setup-title">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ff0000" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      YouTube NLP Bot Detector
+    </div>
+    <div class="setup-sub">Fetches real YouTube comments via your API key, runs TF-IDF + cosine similarity NLP, and removes coordinated bot clusters live. All API calls go through a local Python server to avoid browser CORS restrictions.</div>
+
+    <div class="form-row">
+      <input class="form-input" id="api-input" type="password" placeholder="YouTube Data API v3 key  (AIzaSy...)"/>
+    </div>
+    <div class="form-row">
+      <input class="form-input" id="url-input" type="text" placeholder="YouTube video URL  (https://www.youtube.com/watch?v=...)"/>
+      <input class="form-input" id="max-input" type="number" value="200" min="20" max="500" placeholder="Max comments" style="max-width:150px"/>
+    </div>
+    <div class="form-row">
+      <button class="btn-red" id="load-btn" onclick="loadVideo()">Load Video &amp; Comments</button>
+      <button class="btn-gray" onclick="demoMode()">Demo Mode (no API needed)</button>
+    </div>
+
+    <div class="error-box" id="error-box"></div>
+
+    <div class="api-hint">
+      <b>Get free API key (2 min):</b> <a href="https://console.cloud.google.com" target="_blank">console.cloud.google.com</a> → Create Project → Enable <b>YouTube Data API v3</b> → Credentials → Create API Key → restrict to YouTube Data API v3<br>
+      <b>Server running?</b> Make sure <code>python server.py</code> is running in your terminal first. Then open <b>http://localhost:5000</b>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-wrap" id="progress-wrap">
+    <div class="progress-label" id="progress-label">Fetching...</div>
+    <div class="progress-bg"><div class="progress-fill" id="progress-fill"></div></div>
+  </div>
+
+  <!-- Video -->
+  <div class="video-area" id="video-area">
+    <div class="video-thumb-wrap" onclick="openVideo()">
+      <img id="vid-thumb" src="" alt="thumbnail"/>
+      <div class="video-overlay">
+        <div class="play-circle"><svg width="24" height="24" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg></div>
+      </div>
+    </div>
+    <div class="video-info">
+      <div class="video-title-el" id="vid-title">Loading...</div>
+      <div class="video-meta-row">
+        <div class="video-views-el" id="vid-views"></div>
+        <div class="action-pills">
+          <button class="pill"><svg viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg> Like</button>
+          <button class="pill"><svg viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg> Share</button>
+          <button class="pill"><svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg> Save</button>
+        </div>
+      </div>
+      <div class="channel-strip">
+        <div class="ch-left">
+          <div class="ch-avatar" id="ch-avatar">C</div>
+          <div>
+            <div class="ch-name" id="ch-name">Channel</div>
+            <div class="ch-subs">subscribers</div>
+          </div>
+        </div>
+        <button class="sub-btn">Subscribe</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scan -->
+  <div class="scan-bar" id="scan-bar">
+    <button class="scan-btn" id="scan-btn" onclick="runNLP()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Scan for Bots
+    </button>
+    <div class="scan-info" id="scan-info">Click to run NLP analysis</div>
+    <div class="scan-badge" id="scan-badge"></div>
+  </div>
+  <div class="result-box" id="result-box"></div>
+
+  <!-- Debug toggle -->
+  <div class="debug-toggle" id="debug-toggle" onclick="toggleDebug()">
+    <span>&#9654; NLP Debug Output — preprocessing · TF-IDF values · similarity matrix · removed comments</span>
+    <span id="debug-arrow">▼</span>
+  </div>
+  <div class="debug-body" id="debug-body"></div>
+
+  <!-- Comments -->
+  <div class="comments-area" id="comments-area">
+    <div class="comments-hdr">
+      <div class="comments-count-el" id="comments-count">0 Comments</div>
+      <button class="sort-pill">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"/></svg>
+        Sort by
+      </button>
+    </div>
+    <div class="add-row">
+      <div class="add-ava">U</div>
+      <input class="add-input" placeholder="Add a comment..."/>
+    </div>
+    <div id="comments-list"></div>
+  </div>
+
+</div>
+
+<!-- Sidebar -->
+<div class="yt-sidebar">
+  <div style="color:#aaa;font-size:13px;margin-bottom:12px">Up next</div>
+  <div id="sidebar"></div>
+</div>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let allComments = [];
+let nlpDone     = false;
+let videoId     = '';
+let videoMeta   = {};
+
+const STOPWORDS = new Set(['the','is','at','which','on','a','an','and','or','in','of','to',
+  'it','for','this','that','with','are','was','be','as','by','we','you','i','me','my','he',
+  'she','they','do','did','has','have','had','not','but','if','so','up','out','about','than',
+  'its','from','also','will','can','our','your','their','what','when','who','how','all','one',
+  'just','more','get','got','like','very','too','no','yes','ok','hi','hey','please','sir',
+  'im','ive','dont','cant','wont','isnt','arent','been','being','were']);
+
+const COLORS = ['#ff0000','#ff6b35','#ff8c00','#e91e63','#9c27b0','#673ab7',
+                '#3f51b5','#2196f3','#009688','#4caf50','#ff5722','#795548'];
+
+function avatarColor(s){let h=0;for(let i=0;i<s.length;i++)h=s.charCodeAt(i)+((h<<5)-h);return COLORS[Math.abs(h)%COLORS.length];}
+function initials(u){return u.replace(/[@_]/g,' ').trim().substring(0,2).toUpperCase()||'U';}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+function setProgress(pct,label){
+  const w=document.getElementById('progress-wrap');
+  if(!pct&&!label){w.style.display='none';return;}
+  w.style.display='block';
+  document.getElementById('progress-label').textContent=label;
+  document.getElementById('progress-fill').style.width=pct+'%';
+}
+function showError(msg){
+  const el=document.getElementById('error-box');
+  el.innerHTML=msg; el.style.display='block';
+  setProgress(0,'');
+  document.getElementById('load-btn').disabled=false;
+  document.getElementById('load-btn').textContent='Load Video & Comments';
+}
+
+function extractVideoId(url){
+  const ps=[/v=([a-zA-Z0-9_-]{11})/,/youtu\.be\/([a-zA-Z0-9_-]{11})/,/embed\/([a-zA-Z0-9_-]{11})/,/shorts\/([a-zA-Z0-9_-]{11})/];
+  for(const p of ps){const m=url.match(p);if(m)return m[1];}
+  return null;
+}
+
+// ─── Load real video via Flask backend ───────────────────────────────────────
+async function loadVideo(){
+  const apiKey = document.getElementById('api-input').value.trim();
+  const url    = document.getElementById('url-input').value.trim();
+  const maxC   = parseInt(document.getElementById('max-input').value)||200;
+
+  document.getElementById('error-box').style.display='none';
+  if(!apiKey){showError('Please enter your YouTube Data API v3 key.');return;}
+  if(!url){showError('Please enter a YouTube video URL.');return;}
+
+  const vid = extractVideoId(url);
+  if(!vid){showError('Could not find video ID in that URL. Please check it.');return;}
+  videoId = vid;
+
+  const btn = document.getElementById('load-btn');
+  btn.disabled=true; btn.textContent='Loading...';
+
+  try{
+    setProgress(15,'Fetching video info...');
+    const vRes  = await fetch(`/api/video?key=${encodeURIComponent(apiKey)}&id=${vid}`);
+    const vData = await vRes.json();
+    if(vData.error){showError('API Error: '+vData.error);return;}
+    videoMeta = vData;
+    renderVideoUI();
+
+    setProgress(40,'Fetching comments from YouTube...');
+    const cRes  = await fetch(`/api/comments?key=${encodeURIComponent(apiKey)}&id=${vid}&max=${maxC}`);
+    const cData = await cRes.json();
+    if(cData.error){showError('Comments Error: '+cData.error);return;}
+    if(!cData.comments||!cData.comments.length){showError('No comments found. Comments may be disabled on this video.');return;}
+
+    allComments = cData.comments;
+    setProgress(90,'Building TF-IDF vectors...');
+    await sleep(200);
+    setProgress(100,'Done!');
+    await sleep(400);
+    setProgress(0,'');
+
+    document.getElementById('setup-card').style.display='none';
+    renderComments(allComments, new Set());
+    showUI();
+    renderSidebar();
+
+  }catch(e){
+    showError(`Could not reach the local server.<br><br>
+      <b>Make sure you ran:</b> <code>python server.py</code><br>
+      Then open <b>http://localhost:5000</b> (not the HTML file directly).<br><br>
+      Error: ${e.message}`);
+  }
+  btn.disabled=false; btn.textContent='Load Video & Comments';
+}
+
+// ─── Demo mode (no API, no server needed) ────────────────────────────────────
+function demoMode(){
+  videoId  = 'dQw4w9WgXcQ';
+  videoMeta= {title:'TVK Rally 2025 — Full Speech | Marina Beach Chennai',channel:'TVK Official',thumbnail:'',views:2847392,likes:184000,commentCount:14382};
+  renderVideoUI();
+  allComments = makeDemoComments();
+  document.getElementById('setup-card').style.display='none';
+  renderComments(allComments,new Set());
+  showUI();
+  renderSidebar();
+}
+
+function makeDemoComments(){
+  const bots=[
+    {g:'a',msgs:["Vote for TVK now! Our future is bright!","Vote for TVK now! Future is ours!","Vote for TVK now!! Our future is here!","Vote for TVK now, our future awaits!","Vote for TVK now! Bright future ahead!","Vote for TVK! Our future is now!","Vote for TVK now - the future is ours!","Cast your vote for TVK now! Future is bright!","Vote TVK now! Our bright future is here!","Vote for TVK right now! Future is ours!"]},
+    {g:'b',msgs:["Join the TVK rally at Marina Beach today!","Join TVK rally at Marina Beach today!","Join us at TVK Marina Beach rally today!","TVK rally at Marina Beach, join today!","Come join TVK rally Marina Beach today!","Join the Marina Beach TVK rally now!","TVK Marina Beach rally join us today!","Marina Beach TVK rally join today!","Join TVK at Marina Beach rally today!","Be part of TVK Marina Beach rally today!"]},
+    {g:'c',msgs:["TVK is the only choice for Tamil Nadu people!","TVK is the only choice for Tamil Nadu!","TVK only choice for the people of Tamil Nadu!","For Tamil Nadu people TVK is the only choice!","TVK is definitely the only choice Tamil Nadu!","The only choice for Tamil people is TVK!","Tamil Nadu people only choice is TVK!","TVK remains the only choice for Tamil Nadu!","Only TVK is the right choice for Tamil Nadu!","TVK is our only choice for Tamil Nadu!"]},
+  ];
+  const organic=[["natural_ravi","What a great event this is going to be!"],["marina_photos","The view from Marina beach is always amazing"],["chennai_diary","Excited for tomorrow, been waiting so long"],["sundar_k","Will there be food stalls at the venue?"],["priya_2025","Bringing my whole family along"],["tech_tamizhan","Live streaming link please someone?"],["kovai_kumar","All the way from Coimbatore for this!"],["abi_selvam","The energy in Chennai right now is incredible"],["nivi_official","Please share the parking details"],["rajesh_r","Been following TVK for years, finally attending"],["deepa_m","My first ever political rally so excited"],["karthi_bro","Hope the weather holds up tomorrow"],["meena_s","Anyone carpooling from Tambaram?"],["vel_arasu","TVK social media team is on fire lately"],["shan_official","Shared this post to all my contacts"],["anbu_raj","The poster design looks really professional"],["photo_guy","Will bring my DSLR to capture the moment"],["suba_k","Telling all my neighbours to come"],["ram_thevar","Long live the movement!"],["arun_o","When does registration close?"],["student22","Our college batch is coming in full strength"],["neelan","History is being made in Chennai"],["kavya","Just shared this to my story"],["local_tn","Covering this event for our channel"],["mani_vel","Transportation from central station?"],["oviya_fan","Campaign energy is incredible"],["agri_voice","Farmers strongly backing this rally"],["city_walker","Marina Beach rally season is here"],["senthil","Got my flag ready for tomorrow"],["aruvi_s","Which gate to enter from?"],["prakash","Requesting live updates on Twitter too"],["youth22","Mobilizing 500 volunteers"],["fisherman","Our community stands with TVK"],["auto_tn","Auto drivers union supports this fully"],["womens","Womens wing will be there in large numbers"],["rj_offl","Radio coverage confirmed for tomorrow"],["digital","Making a reel about this stay tuned"],["night_owl","Watching the livestream from night shift"],["pvt_teach","Education reform rally next please"],["infra","Road closures expected around Marina tomorrow"],["vendor_m","Setting up snack stalls near entry"],["journalist","Press area confirmed?"],["ex_voter","Changed my mind after seeing this movement"],["village_k","Our panchayat members are all attending"],["climate","Hope eco friendly rally practices are followed"],["senior_r","74 years old still coming to the rally"],["student_s","Growing up watching history unfold"],["new_voter","Registered just to vote in next election"],["anna_fan","Reminds me of old rally days in Chennai"],["artist_tn","Creating a mural inspired by this movement"]];
+  let list=[];
+  bots.forEach((b,bi)=>{
+    const base=[600,612,623][bi];
+    b.msgs.forEach((msg,mi)=>{
+      const m2=base+mi,h=Math.floor(m2/60),mn=m2%60;
+      list.push({username:`@bot_${b.g}_${String(mi+1).padStart(2,'0')}`,comment:msg,time:`${String(h).padStart(2,'0')}:${String(mn).padStart(2,'0')}`,likes:0});
+    });
+  });
+  let oi=0;
+  while(list.length<150){
+    const[un,tx]=organic[oi%organic.length];
+    const suf=oi>=organic.length?'_'+Math.floor(oi/organic.length):'';
+    const m2=480+Math.floor(Math.random()*180),h=Math.floor(m2/60),mn=m2%60;
+    list.push({username:`@${un}${suf}`,comment:tx,time:`${String(h).padStart(2,'0')}:${String(mn).padStart(2,'0')}`,likes:Math.floor(Math.random()*80)});
+    oi++;
+  }
+  for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}
+  return list;
+}
+
+// ─── Render video UI ─────────────────────────────────────────────────────────
+function renderVideoUI(){
+  const thumb = videoMeta.thumbnail || `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+  document.getElementById('vid-thumb').src = thumb;
+  document.getElementById('vid-title').textContent = videoMeta.title;
+  document.getElementById('vid-views').textContent = `${Number(videoMeta.views||0).toLocaleString()} views · ${Number(videoMeta.likes||0).toLocaleString()} likes`;
+  document.getElementById('ch-name').textContent   = videoMeta.channel;
+  document.getElementById('ch-avatar').textContent = (videoMeta.channel||'C')[0].toUpperCase();
+  document.getElementById('video-area').style.display = 'block';
+}
+function openVideo(){ window.open(`https://www.youtube.com/watch?v=${videoId}`,'_blank'); }
+
+function showUI(){
+  const sb = document.getElementById('scan-bar');
+  sb.style.display='flex';
+  document.getElementById('scan-info').textContent = `${allComments.length} comments loaded · click to run NLP bot detection`;
+  document.getElementById('comments-count').textContent = `${allComments.length} Comments`;
+  document.getElementById('comments-area').style.display = 'block';
+  nlpDone = false;
+}
+
+function renderSidebar(){
+  const items=[{t:'TVK Full Speech 2025 | Marina Beach Rally',c:'TVK Official',v:'3.2M views'},{t:'Political Analysis: Tamil Nadu 2025 Elections',c:'News18 Tamil',v:'1.8M views'},{t:'DMK vs TVK | Full Debate Coverage',c:'Sun News',v:'2.1M views'},{t:'Marina Beach Rally Highlights 2025',c:'Vijay TV',v:'987K views'},{t:'Tamil Politics Weekly Roundup',c:'Puthiya Thalaimurai',v:'654K views'},{t:'Election Strategy Analysis | Expert Panel',c:'Polimer News',v:'445K views'}];
+  document.getElementById('sidebar').innerHTML=items.map(it=>`<div class="sidebar-item"><div class="sb-thumb"><svg width="32" height="22" viewBox="0 0 32 22"><rect width="32" height="22" rx="4" fill="#ff0000"/><path d="M13 7l8 4.5L13 16V7z" fill="#fff"/></svg></div><div class="sb-info"><div class="sb-title">${it.t}</div><div class="sb-ch">${it.c}</div><div class="sb-views">${it.v}</div></div></div>`).join('');
+}
+
+// ─── NLP ─────────────────────────────────────────────────────────────────────
+function cleanText(t){
+  return t.toLowerCase().replace(/https?:\/\/\S+/g,' ').replace(/[^\x00-\x7F]/g,' ').replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
+}
+function tokenize(t){
+  return cleanText(t).split(' ').filter(w=>w.length>2&&!STOPWORDS.has(w));
+}
+
+function buildTFIDF(texts){
+  const N=texts.length;
+  const tokenized=texts.map(tokenize);
+  const vocab={};let vi=0;
+  tokenized.forEach(toks=>toks.forEach(w=>{if(!(w in vocab))vocab[w]=vi++;}));
+  const V=vi,df={};
+  tokenized.forEach(toks=>new Set(toks).forEach(w=>{if(w in vocab)df[w]=(df[w]||0)+1;}));
+  const vecs=tokenized.map(toks=>{
+    const tf={};toks.forEach(w=>{tf[w]=(tf[w]||0)+1;});
+    const vec=new Array(V).fill(0);
+    Object.keys(tf).forEach(w=>{
+      if(w in vocab){
+        const tfw=tf[w]/toks.length;
+        const idf=Math.log((N+1)/((df[w]||0)+1))+1;
+        vec[vocab[w]]=tfw*idf;
+      }
+    });
+    const norm=Math.sqrt(vec.reduce((s,v)=>s+v*v,0));
+    return norm>0?vec.map(v=>v/norm):vec;
+  });
+  return{vecs,vocab,df,tokenized};
+}
+
+function cosine(a,b){let d=0;for(let i=0;i<a.length;i++)d+=a[i]*b[i];return d;}
+function toMin(t){const[h,m]=t.split(':').map(Number);return h*60+m;}
+
+function detectClusters(comments,vecs){
+  const SIM=0.72,TIME=20,MIN=3;
+  const visited=new Set(),flagged=new Set(),clusters=[];
+  for(let i=0;i<comments.length;i++){
+    if(visited.has(i))continue;
+    const group=[i];
+    for(let j=i+1;j<comments.length;j++){
+      if(visited.has(j)||comments[i].username===comments[j].username)continue;
+      const sim=cosine(vecs[i],vecs[j]);
+      const dt=Math.abs(toMin(comments[i].time)-toMin(comments[j].time));
+      if(sim>=SIM&&dt<=TIME)group.push(j);
+    }
+    if(group.length>=MIN){
+      let ss=0,sc=0;
+      for(let a=0;a<group.length;a++)for(let b=a+1;b<group.length;b++){ss+=cosine(vecs[group[a]],vecs[group[b]]);sc++;}
+      clusters.push({id:clusters.length+1,indices:group,avgSim:sc?ss/sc:0,members:group.map(i=>comments[i])});
+      group.forEach(i=>{visited.add(i);flagged.add(i);});
+    }
+  }
+  return{flagged,clusters};
+}
+
+async function runNLP(){
+  if(nlpDone)return;
+  nlpDone=true;
+  const btn=document.getElementById('scan-btn');
+  btn.disabled=true;
+  btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Scanning...';
+
+  setProgress(10,'Step 1: Cleaning and tokenizing text...');await sleep(350);
+  setProgress(35,'Step 2: Building TF-IDF vocabulary...');await sleep(350);
+  const result=buildTFIDF(allComments.map(c=>c.comment));
+  setProgress(60,'Step 3: Computing cosine similarity pairs...');await sleep(400);
+  const{flagged,clusters}=detectClusters(allComments,result.vecs);
+  setProgress(82,'Step 4: Grouping coordinated clusters...');await sleep(300);
+  setProgress(95,'Step 5: Flagging and removing bots...');await sleep(300);
+
+  buildDebug(allComments,result,flagged,clusters);
+  document.getElementById('debug-toggle').style.display='flex';
+
+  renderComments(allComments,flagged);
+  setProgress(100,'Animating removal...');await sleep(500);
+  setProgress(0,'');
+
+  const rows=document.querySelectorAll('.comment-item.flagged');
+  rows.forEach((r,i)=>setTimeout(()=>r.classList.add('removing'),i*55));
+  await sleep(rows.length*55+600);
+  document.querySelectorAll('.comment-item.removing').forEach(r=>r.remove());
+
+  const rem=allComments.length-flagged.size;
+  document.getElementById('comments-count').textContent=`${rem} Comments`;
+  document.getElementById('scan-info').textContent=`${rem} genuine · ${flagged.size} bot comments removed`;
+  const badge=document.getElementById('scan-badge');
+  badge.textContent=`${flagged.size} bots removed`;badge.style.display='block';
+
+  const rb=document.getElementById('result-box');
+  rb.style.display='block';
+  rb.innerHTML=`<b>NLP Scan Complete.</b> Detected and removed <b>${flagged.size} coordinated bot comments</b> across <b>${clusters.length} campaign cluster${clusters.length!==1?'s':''}.</b><br>Algorithm: TF-IDF vectorization + cosine similarity (≥72%) + 20-min time window + min 3-user group. <b>${rem} genuine comments</b> remain.`;
+
+  btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Scan Complete';
+  btn.style.background='#2d7a2d';
+}
+
+// ─── Render comments ──────────────────────────────────────────────────────────
+function renderComments(comments,flaggedSet){
+  const list=document.getElementById('comments-list');
+  list.innerHTML='';
+  comments.forEach((c,i)=>{
+    const fl=flaggedSet&&flaggedSet.has(i);
+    const div=document.createElement('div');
+    div.className='comment-item'+(fl?' flagged':'');
+    const col=avatarColor(c.username);
+    const ins=initials(c.username);
+    div.innerHTML=`
+      <div class="c-ava" style="background:${col};color:#fff">${ins}</div>
+      <div class="c-body">
+        <span class="c-name">${esc(c.username)}</span>
+        <span class="c-ts">${c.time}</span>
+        <span class="c-bot">BOT</span>
+        <div class="c-text">${esc(c.comment)}</div>
+        <div class="c-acts">
+          <button class="c-act"><svg viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>${c.likes>0?' '+c.likes:''}</button>
+          <button class="c-act"><svg viewBox="0 0 24 24"><path d="M23 11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-1z" opacity=".3"/><path d="M1 3h4v12H1z"/></svg></button>
+          <button class="c-act">Reply</button>
+        </div>
+      </div>`;
+    list.appendChild(div);
+  });
+}
+
+// ─── Debug panel ──────────────────────────────────────────────────────────────
+function buildDebug(comments,result,flagged,clusters){
+  const{vecs,vocab,df,tokenized}=result;
+  const N=comments.length;
+  let h='';
+
+  h+=`<div class="ds">STEP 1 — Dataset Overview</div>`;
+  h+=`<div class="drow"><span class="dlabel">Total comments</span><span class="db">${N}</span></div>`;
+  h+=`<div class="drow"><span class="dlabel">Vocabulary size</span><span class="db">${Object.keys(vocab).length} unique tokens</span></div>`;
+  h+=`<div class="drow"><span class="dlabel">Flagged (bots)</span><span class="dr">${flagged.size}</span></div>`;
+  h+=`<div class="drow"><span class="dlabel">Genuine</span><span class="dg">${N-flagged.size}</span></div>`;
+
+  h+=`<div class="ds">STEP 2 — Preprocessing (first 5 comments)</div>`;
+  comments.slice(0,5).forEach((c,i)=>{
+    const toks=tokenized[i];
+    h+=`<div class="dblock">`;
+    h+=`<div class="drow"><span class="dlabel">User</span><span class="dp">${esc(c.username)}</span></div>`;
+    h+=`<div class="drow"><span class="dlabel">Raw text</span><span style="color:#e6edf3">"${esc(c.comment.substring(0,90))}"</span></div>`;
+    h+=`<div class="drow"><span class="dlabel">Cleaned</span><span class="dy">"${esc(cleanText(c.comment).substring(0,90))}"</span></div>`;
+    h+=`<div class="drow"><span class="dlabel">Tokens (${toks.length})</span><div style="display:flex;flex-wrap:wrap;gap:3px">${toks.slice(0,14).map(t=>`<span style="background:#21262d;padding:1px 6px;border-radius:8px;font-size:10px">${esc(t)}</span>`).join('')}</div></div>`;
+    h+=`</div>`;
+  });
+
+  h+=`<div class="ds">STEP 3 — TF-IDF Top Features (first 3 comments)</div>`;
+  h+=`<div class="drow"><span class="dd">TF(w,d)=count(w)/len(d) · IDF(w)=log((N+1)/(df+1))+1 · score=TF×IDF then L2-normalized</span></div><br>`;
+  comments.slice(0,3).forEach((c,ci)=>{
+    const vec=vecs[ci];
+    const scored=Object.entries(vocab).map(([w,idx])=>({w,s:vec[idx]||0})).filter(x=>x.s>0.001).sort((a,b)=>b.s-a.s).slice(0,8);
+    const mx=scored[0]?.s||1;
+    h+=`<div class="dblock">`;
+    h+=`<div class="drow" style="margin-bottom:5px"><span class="dp">${esc(c.username)}</span><span class="dd"> — "${esc(c.comment.substring(0,55))}${c.comment.length>55?'...':''}"</span></div>`;
+    h+=`<div style="display:flex;gap:8px;font-size:10px;color:#8b949e;margin-bottom:3px"><span style="min-width:80px">Word</span><span style="flex:1">Score bar</span><span style="min-width:50px;text-align:right">TFIDF</span></div>`;
+    scored.forEach(({w,s})=>{
+      const pct=Math.round(s/mx*100);
+      h+=`<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">`;
+      h+=`<span style="color:#8b949e;font-size:10px;min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(w)}</span>`;
+      h+=`<div style="flex:1;background:#21262d;border-radius:2px;height:5px"><div style="width:${pct}%;height:100%;background:#238636;border-radius:2px"></div></div>`;
+      h+=`<span style="color:#56d364;font-size:10px;min-width:50px;text-align:right">${s.toFixed(4)}</span>`;
+      h+=`</div>`;
+    });
+    h+=`</div>`;
+  });
+
+  h+=`<div class="ds">STEP 4 — Cosine Similarity Matrix (first detected cluster)</div>`;
+  if(clusters.length>0){
+    const cl=clusters[0];
+    const sample=cl.indices.slice(0,6);
+    h+=`<div style="font-size:10px;color:#8b949e;margin-bottom:5px">Green ≥72% (flagged) · Yellow partial · Gray below threshold</div>`;
+    sample.forEach(i=>{
+      h+=`<div style="display:flex;align-items:center;gap:4px;margin-bottom:2px;font-size:10px">`;
+      h+=`<span class="dp" style="min-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(comments[i].username)}</span>`;
+      sample.forEach(j=>{
+        const sim=cosine(vecs[i],vecs[j]);
+        const pct=Math.round(sim*100);
+        const col=sim>=0.72?'#56d364':sim>0.4?'#e3b341':'#484f58';
+        h+=`<span style="color:${col};min-width:38px;text-align:right">${pct}%</span>`;
+      });
+      h+=`</div>`;
+    });
+  } else {
+    h+=`<div class="dd">No clusters detected with current thresholds.</div>`;
+  }
+
+  h+=`<div class="ds">STEP 5 — Clusters Detected (${clusters.length} total)</div>`;
+  h+=`<div class="drow"><span class="dlabel">Similarity threshold</span><span class="dy">≥ 72%</span></div>`;
+  h+=`<div class="drow"><span class="dlabel">Time window</span><span class="dy">≤ 20 minutes</span></div>`;
+  h+=`<div class="drow"><span class="dlabel">Min group size</span><span class="dy">≥ 3 unique users</span></div><br>`;
+  clusters.forEach(cl=>{
+    h+=`<div class="dblock" style="border-color:#660000">`;
+    h+=`<div class="drow"><span class="dy">Cluster ${cl.id}</span><span class="dd"> — ${cl.members.length} users · avg similarity ${(cl.avgSim*100).toFixed(1)}%</span></div>`;
+    cl.members.slice(0,4).forEach(m=>{h+=`<div style="padding-left:12px;font-size:10px"><span class="dr">${esc(m.username)}</span> <span class="dd">[${m.time}]</span> <span style="color:#8b949e">"${esc(m.comment.substring(0,60))}${m.comment.length>60?'...':''}"</span></div>`;});
+    if(cl.members.length>4)h+=`<div class="dd" style="padding-left:12px">... and ${cl.members.length-4} more users</div>`;
+    h+=`</div>`;
+  });
+
+  h+=`<div class="ds">REMOVED COMMENTS — All ${flagged.size} bot comments</div>`;
+  comments.forEach((c,i)=>{
+    if(!flagged.has(i))return;
+    h+=`<div style="border-left:2px solid #f85149;padding:3px 8px;margin-bottom:4px">`;
+    h+=`<div><span class="dr">${esc(c.username)}</span> <span class="dd">[${c.time}]</span></div>`;
+    h+=`<div style="color:#8b949e;font-size:10px">"${esc(c.comment)}"</div>`;
+    h+=`</div>`;
+  });
+
+  document.getElementById('debug-body').innerHTML=h;
+}
+
+function toggleDebug(){
+  const b=document.getElementById('debug-body');
+  const a=document.getElementById('debug-arrow');
+  b.classList.toggle('open');
+  a.textContent=b.classList.contains('open')?'▲':'▼';
+}
+</script>
+</body>
+</html>
